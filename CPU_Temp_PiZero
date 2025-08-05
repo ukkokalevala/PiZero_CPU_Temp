@@ -1,0 +1,59 @@
+import time
+import Adafruit_SSD1306
+from PIL import Image, ImageDraw, ImageFont
+import subprocess
+
+# OLED setup
+RST = None
+disp = Adafruit_SSD1306.SSD1306_128_64(rst=RST)
+disp.begin()
+disp.clear()
+disp.display()
+
+width = disp.width
+height = disp.height
+image = Image.new('1', (width, height))
+draw = ImageDraw.Draw(image)
+font = ImageFont.load_default()
+
+padding = -2
+top = padding
+bottom = height - padding
+x = 0
+
+try:
+    while True:
+        # Clear display
+        draw.rectangle((0, 0, width, height), outline=0, fill=0)
+        
+        # Get system stats
+        cmd = "vcgencmd measure_temp | cut -d'=' -f2 | cut -d\"'\" -f1"
+        temp = subprocess.check_output(cmd, shell=True).decode('utf-8').strip()
+        
+        cmd = "vcgencmd measure_clock arm | awk -F '=' '{print $2/1000000}'"
+        speed = subprocess.check_output(cmd, shell=True).decode('utf-8').strip()
+        
+        cmd = "free -m | awk 'NR==2{printf \"Mem: %.1f%%\", $3*100/$2}'"
+        mem = subprocess.check_output(cmd, shell=True).decode('utf-8')
+        
+        cmd = "df -h | awk '$NF==\"/\"{printf \"Disk: %d%%\", $5}'"
+        disk = subprocess.check_output(cmd, shell=True).decode('utf-8')
+        
+        cmd = "hostname -I | cut -d' ' -f1"
+        ip = subprocess.check_output(cmd, shell=True).decode('utf-8').strip()
+        
+        # Display stats
+        draw.text((x, top), f"CPU Temp: {temp}°C", font=font, fill=255)
+        draw.text((x, top + 10), f"CPU Speed: {speed} MHz", font=font, fill=255)
+        draw.text((x, top + 20), mem, font=font, fill=255)
+        draw.text((x, top + 30), disk, font=font, fill=255)
+        draw.text((x, top + 40), f"IP: {ip}", font=font, fill=255)
+        
+        # Display image
+        disp.image(image)
+        disp.display()
+        time.sleep(2)
+
+except KeyboardInterrupt:
+    disp.clear()
+    disp.display()
